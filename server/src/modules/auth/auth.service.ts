@@ -58,6 +58,7 @@ export async function register(input: { name: string; email: string; password: s
         email,
         passwordHash,
         notificationPref: { create: {} },
+        emailVerifiedAt: new Date(),
       },
     });
   } catch (err) {
