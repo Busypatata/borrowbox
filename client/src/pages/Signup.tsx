@@ -1,14 +1,12 @@
-import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useMutation } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { MailCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { registerSchema, type RegisterInput } from '@borrowbox/shared';
 import { authApi } from '@/api/auth.api';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
-import { InlineError, InlineNotice } from '@/components/ui/Feedback';
+import { InlineError } from '@/components/ui/Feedback';
 import { AuthShell } from '@/features/auth/AuthShell';
 import { PasswordInput } from '@/features/auth/PasswordInput';
 import { applyServerErrors } from '@/lib/forms';
@@ -16,13 +14,8 @@ import { errorMessage } from '@/lib/utils';
 import { toast } from 'sonner';
 
 export default function Signup() {
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const navigate = useNavigate();
   const reg = useMutation({ mutationFn: (v: RegisterInput) => authApi.register(v) });
-  const resend = useMutation({
-    mutationFn: (email: string) => authApi.resendVerification(email),
-    onSuccess: () => toast.success('If that address needs verifying, a new link is on its way.'),
-    onError: (e) => toast.error(errorMessage(e)),
-  });
   const { register, handleSubmit, setError, formState: { errors } } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
     defaultValues: { name: '', email: '', password: '', confirmPassword: '', acceptTerms: undefined as unknown as true },
@@ -30,23 +23,13 @@ export default function Signup() {
 
   const onSubmit = handleSubmit((v) =>
     reg.mutate(v, {
-      onSuccess: () => setSentTo(v.email),
+      onSuccess: () => {
+        toast.success('Account created! Please sign in.');
+        navigate('/login');
+      },
       onError: (e) => { applyServerErrors(e, setError, ['name', 'email', 'password', 'confirmPassword', 'acceptTerms']); },
     }),
   );
-
-  if (sentTo) {
-    return (
-      <AuthShell title="Check your inbox" docTitle="Verify your email" footer={<Link className="link" to="/login">Back to sign in</Link>}>
-        <div className="card space-y-4 p-6 text-center">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-pale text-mist-700"><MailCheck className="h-7 w-7" aria-hidden /></div>
-          <p className="text-sm">We've sent a verification link to <strong>{sentTo}</strong>. Open it to activate borrowing and lending. The link expires in 24 hours.</p>
-          <InlineNotice>If you don't see it, check your spam folder. If this email already has an account, we've let the owner know instead.</InlineNotice>
-          <Button variant="outline" loading={resend.isPending} onClick={() => resend.mutate(sentTo)}>Resend verification email</Button>
-        </div>
-      </AuthShell>
-    );
-  }
 
   return (
     <AuthShell title="Join BorrowBox" subtitle="Borrow more. Buy less. It takes a minute." docTitle="Create account" footer={<>Already have an account? <Link className="link" to="/login">Sign in</Link></>}>
